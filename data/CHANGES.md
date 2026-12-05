@@ -37,3 +37,7 @@ The 3B was the more expensive model on mc (35 J vs 22 J per job) and classify (4
 | classify | 1.00 | 5.4 | 1.00 | 11.5 |
 
 No further changes. The final set (`questions_final.jsonl`, 60 new questions, 15 per type, none from the trial set) is written after this and measured once.
+
+## Final run (locked set, measured once, 2026-12-05)
+
+Run on commit 6953925 (the set was committed before the run). Output: `results/table_final.csv`, log `results/final_run.log`. Implied power 69 to 73 W in every block. No changes were made after it.
