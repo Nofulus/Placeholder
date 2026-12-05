@@ -1,0 +1,692 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script>document.documentElement.classList.add('js')</script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Right-Size AI: the smallest model that gets it right</title>
+<meta name="description" content="Right-Size AI measures the real graphics-card energy each local AI model spends per correct answer, then sends every job to the smallest model that has proven it gets that kind of job right. Hack the Ridge 2026.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Instrument+Serif:ital@1&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/lenis@1.3.11/dist/lenis.css">
+<style>
+  /* Ground first, so nothing flashes before it paints. */
+  html, body { background: #05080b; color: #e6ebe8; margin: 0; overflow-x: clip; }
+
+  :root {
+    --ground: #05080b;
+    --panel: #0b1015;
+    --panel-2: #0f151b;
+    --line: rgba(230, 235, 232, 0.09);
+    --text: #e6ebe8;
+    --muted: rgba(230, 235, 232, 0.62);
+    --faint: rgba(230, 235, 232, 0.38);
+    --accent: #9be27f;           /* the one accent: clean-grid green */
+    --accent-ink: #0b1a07;
+    --large: rgba(230, 235, 232, 0.78);
+    --font-sans: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+    --font-serif: 'Instrument Serif', Georgia, serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, 'Cascadia Mono', Consolas, monospace;
+    --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+    --ease-swap: cubic-bezier(0.2, 0.7, 0.1, 1);
+    --pad: clamp(20px, 4vw, 56px);
+  }
+
+  * { box-sizing: border-box; }
+  body { font-family: var(--font-sans); font-size: 17px; line-height: 1.55; letter-spacing: -0.01em; -webkit-font-smoothing: antialiased; }
+  a { color: inherit; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 6px; }
+  .wrap { width: min(1200px, 100% - 2 * var(--pad)); margin-inline: auto; }
+  em.serif { font-family: var(--font-serif); font-style: italic; font-weight: 400; letter-spacing: -0.01em; }
+  .mono, .eyebrow, .readout { font-family: var(--font-mono); }
+  .eyebrow { font-size: 12px; text-transform: uppercase; letter-spacing: 0.16em; color: var(--accent); margin: 0 0 18px; }
+  .readout { font-size: 12px; text-transform: uppercase; letter-spacing: 0.14em; color: var(--faint); font-variant-numeric: tabular-nums; }
+  h1, h2, h3 { margin: 0; font-weight: 500; }
+  h2 { font-size: clamp(34px, 5vw, 64px); line-height: 1; letter-spacing: -0.035em; }
+  .lede { color: var(--muted); font-size: clamp(17px, 1.6vw, 20px); max-width: 60ch; margin: 22px 0 0; }
+  .pill { display: inline-flex; align-items: center; gap: 10px; padding: 13px 22px; border-radius: 999px; font: 500 15px/1 var(--font-sans); text-decoration: none; border: 1px solid var(--line); background: transparent; color: var(--text); cursor: pointer; transition: background 200ms ease, border-color 200ms ease, color 200ms ease; }
+  .pill:hover { border-color: rgba(230, 235, 232, 0.3); }
+  .pill--solid { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+  .pill--solid:hover { background: #b2ec9a; border-color: #b2ec9a; }
+  .card { background: var(--panel); border-radius: 28px; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.04); }
+  section { position: relative; }
+  .section { padding: clamp(96px, 14vh, 160px) 0; }
+
+  /* Reveals: hidden only once script has run. */
+  .js [data-reveal] { opacity: 0; transform: translate3d(0, 24px, 0); transition: opacity 0.8s var(--ease-out), transform 0.8s var(--ease-out); transition-delay: calc(var(--i, 0) * 70ms); }
+  .js [data-reveal].is-in { opacity: 1; transform: none; }
+
+  /* Nav ----------------------------------------------------------------------------------- */
+  .nav { position: fixed; inset: 0 0 auto 0; z-index: 20; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 16px var(--pad); background: rgba(5, 8, 11, 0.92); backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); }
+  .brand { font-weight: 600; letter-spacing: -0.02em; text-decoration: none; display: flex; align-items: center; gap: 10px; }
+  .brand i { width: 9px; height: 9px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 4px rgba(155, 226, 127, 0.15); }
+  .nav ul { display: flex; gap: 26px; list-style: none; margin: 0; padding: 0; font-size: 14px; color: var(--muted); }
+  .nav ul a { text-decoration: none; }
+  .nav ul a:hover { color: var(--text); }
+  @media (max-width: 860px) { .nav ul { display: none; } }
+
+  /* Hero ---------------------------------------------------------------------------------- */
+  .hero { min-height: 100svh; display: flex; flex-direction: column; justify-content: center; padding: 120px 0 64px; }
+  .hero h1 { font-size: clamp(46px, 7.4vw, 104px); line-height: 0.95; letter-spacing: -0.045em; max-width: 13ch; margin-bottom: 28px; }
+  .hero .ctas { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 36px; }
+  .hero-facts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0; margin-top: clamp(56px, 10vh, 110px); border-top: 1px solid var(--line); }
+  .hero-facts div { padding: 20px 20px 0 0; }
+  .hero-facts b { display: block; font: 500 clamp(26px, 3vw, 40px)/1 var(--font-sans); letter-spacing: -0.03em; margin-bottom: 8px; font-variant-numeric: tabular-nums; }
+  .hero-facts b small { font-size: 0.5em; color: var(--muted); margin-left: 4px; }
+  @media (max-width: 760px) { .hero-facts { grid-template-columns: 1fr 1fr; row-gap: 24px; } }
+
+  /* Route stage (the scroll moment) ------------------------------------------------------- */
+  .stage__pin { position: sticky; top: 0; height: 100svh; overflow: hidden; display: flex; align-items: center; }
+  .route-grid { display: grid; grid-template-columns: 5fr 7fr; gap: clamp(28px, 5vw, 72px); align-items: center; width: min(1200px, 100% - 2 * var(--pad)); margin-inline: auto; }
+  .route-copy h2 { font-size: clamp(30px, 3.8vw, 52px); margin-bottom: 26px; }
+  .steps { display: flex; gap: 6px; margin-bottom: 20px; }
+  .steps span { height: 3px; flex: 1; border-radius: 3px; background: var(--line); transition: background 300ms var(--ease-swap); }
+  .steps span.on { background: var(--accent); }
+  .step-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px; }
+  .step-title { font-size: clamp(22px, 2.2vw, 30px); letter-spacing: -0.025em; }
+  .step-body { color: var(--muted); margin: 0 0 22px; min-height: 4.65em; }
+  .swap { animation: swap 450ms var(--ease-swap); }
+  @keyframes swap { from { opacity: 0; transform: translate3d(0, 8px, 0); } to { opacity: 1; transform: none; } }
+  .meter { display: grid; grid-template-columns: 1fr auto; column-gap: 14px; row-gap: 6px; align-items: center; margin-bottom: 14px; }
+  .meter .name { font: 13px var(--font-mono); color: var(--muted); }
+  .meter .name b { color: var(--text); font-weight: 500; }
+  .meter .val { font: 500 15px var(--font-mono); font-variant-numeric: tabular-nums; text-align: right; }
+  .meter .bar { grid-column: 1 / -1; height: 8px; border-radius: 8px; background: var(--panel-2); overflow: hidden; }
+  .meter .bar i { display: block; height: 100%; border-radius: 8px; transform-origin: left; transform: scaleX(0); }
+  .meter.small .bar i { background: var(--accent); }
+  .meter.large .bar i { background: var(--large); }
+  .meter.small.fail .bar i { background: var(--faint); }
+  .meter.small.fail .acc-s { color: #f0a07a; }
+  .verdict { margin-top: 18px; padding: 14px 18px; border-radius: 14px; background: var(--panel); font-size: 15px; border: 1px solid var(--line); }
+  .verdict b { color: var(--accent); font-weight: 500; }
+  .verdict.big b { color: var(--text); }
+
+  .diagram { position: relative; aspect-ratio: 1000 / 600; width: 100%; }
+  .diagram svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+  .node { position: absolute; transform: translate(-100%, -50%); font: 12px/1 var(--font-mono); padding: 9px 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel); color: var(--muted); white-space: nowrap; transition: color 300ms var(--ease-swap), border-color 300ms var(--ease-swap), background 300ms var(--ease-swap); }
+  .node.on { color: var(--text); border-color: rgba(230, 235, 232, 0.35); }
+  .chip { position: absolute; transform: translate(0, -50%); padding: 14px 16px; border-radius: 6px; background: var(--panel); border: 1px solid var(--line); font-family: var(--font-mono); transition: border-color 300ms var(--ease-swap), box-shadow 300ms var(--ease-swap); }
+  .chip b { display: block; font-size: 14px; font-weight: 500; }
+  .chip span { display: block; font-size: 11px; color: var(--faint); text-transform: uppercase; letter-spacing: 0.12em; margin-top: 4px; }
+  .chip.small.hit { border-color: var(--accent); box-shadow: 0 0 0 6px rgba(155, 226, 127, 0.12); }
+  .chip.large.hit { border-color: var(--large); box-shadow: 0 0 0 6px rgba(230, 235, 232, 0.08); }
+  .router-label { position: absolute; transform: translate(-50%, 0); text-align: center; font: 11px/1.4 var(--font-mono); text-transform: uppercase; letter-spacing: 0.14em; color: var(--faint); white-space: nowrap; }
+  .short { display: none; }
+  @media (max-width: 900px) {
+    .route-grid { grid-template-columns: 1fr; gap: 18px; }
+    .route-copy { order: 2; }
+    .route-copy h2 { display: none; }
+    .step-body { min-height: 0; font-size: 15px; margin-bottom: 14px; }
+    .verdict { margin-top: 10px; font-size: 14px; }
+    .node { font-size: 10px; padding: 6px 8px; }
+    .chip { padding: 8px 9px; }
+    .chip b { font-size: 11px; }
+    .chip span, .router-label .long { display: none; }
+    .long-label { display: none; }
+    .short { display: inline; }
+    .route-mobile-title { display: block !important; font-size: 13px; }
+  }
+  .route-mobile-title { display: none; }
+
+  /* Try it ------------------------------------------------------------------------------- */
+  .try { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-top: 56px; }
+  .try .card { padding: clamp(22px, 3vw, 36px); }
+  .label { font: 12px var(--font-mono); text-transform: uppercase; letter-spacing: 0.14em; color: var(--faint); margin: 0 0 12px; display: block; }
+  .seg { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 30px; }
+  .seg button { font: 500 14px/1 var(--font-sans); padding: 11px 16px; border-radius: 999px; border: 1px solid var(--line); background: transparent; color: var(--muted); cursor: pointer; transition: all 250ms var(--ease-swap); }
+  .seg button:hover { color: var(--text); }
+  .seg button[aria-pressed="true"] { background: var(--text); color: var(--ground); border-color: var(--text); }
+  .job-text { font-family: var(--font-serif); font-style: italic; font-size: clamp(20px, 2vw, 25px); line-height: 1.3; color: var(--text); margin: 0 0 30px; min-height: 3.9em; }
+  .slider-row { display: flex; justify-content: space-between; align-items: baseline; }
+  .slider-row output { font: 500 22px var(--font-mono); font-variant-numeric: tabular-nums; }
+  input[type="range"] { width: 100%; accent-color: var(--accent); margin: 14px 0 6px; height: 28px; }
+  .ticks { display: flex; justify-content: space-between; font: 11px var(--font-mono); color: var(--faint); }
+  .result-model { font: 500 clamp(30px, 3.6vw, 46px)/1 var(--font-mono); letter-spacing: -0.03em; margin: 2px 0 10px; }
+  .result-why { color: var(--muted); margin: 0 0 26px; min-height: 3.1em; }
+  .rows { display: grid; gap: 10px; margin-bottom: 26px; }
+  .row { display: grid; grid-template-columns: 1fr auto auto; gap: 16px; align-items: center; padding: 14px 16px; border-radius: 14px; background: var(--panel-2); font: 14px var(--font-mono); font-variant-numeric: tabular-nums; border: 1px solid transparent; transition: border-color 300ms var(--ease-swap); }
+  .row.chosen { border-color: var(--accent); }
+  .row .acc.fail { color: #f0a07a; }
+  .row .tag { font-size: 11px; text-transform: uppercase; letter-spacing: 0.12em; color: var(--faint); }
+  .saved { display: flex; align-items: baseline; gap: 14px; padding-top: 20px; border-top: 1px solid var(--line); }
+  .saved b { font: 500 clamp(40px, 5vw, 64px)/1 var(--font-sans); letter-spacing: -0.04em; color: var(--accent); font-variant-numeric: tabular-nums; }
+  .saved b.none { color: var(--muted); }
+  .saved span { color: var(--muted); font-size: 15px; }
+  @media (max-width: 860px) { .try { grid-template-columns: 1fr; } }
+
+  /* Can wait ----------------------------------------------------------------------------- */
+  .wait { display: grid; grid-template-columns: 330px 1fr; gap: 18px; margin-top: 56px; }
+  .wait .card { padding: clamp(22px, 3vw, 34px); }
+  .stat { margin-bottom: 22px; }
+  .stat b { display: block; font: 500 30px/1.1 var(--font-sans); letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+  .stat b em { font-style: normal; font-size: 15px; color: var(--muted); margin-left: 6px; font-weight: 400; }
+  .stat .delta { color: var(--accent); }
+  select { width: 100%; font: 15px var(--font-sans); color: var(--text); background: var(--panel-2); border: 1px solid var(--line); border-radius: 12px; padding: 11px 12px; margin-bottom: 24px; }
+  .chart { position: relative; }
+  .chart svg { width: 100%; height: auto; display: block; overflow: visible; }
+  .axis { display: flex; justify-content: space-between; font: 11px var(--font-mono); color: var(--faint); margin-top: 10px; }
+  .chart-key { display: flex; flex-wrap: wrap; gap: 18px; font: 12px var(--font-mono); color: var(--muted); margin-bottom: 18px; }
+  .chart-key i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: -1px; margin-right: 6px; }
+  .note { font-size: 14px; color: var(--faint); margin-top: 18px; }
+  @media (max-width: 900px) { .wait { grid-template-columns: 1fr; } }
+
+  /* Satellites --------------------------------------------------------------------------- */
+  .sat { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-top: 56px; align-items: stretch; }
+  .sat .card { padding: clamp(22px, 3vw, 36px); }
+  .err { margin-bottom: 26px; }
+  .err .top { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 10px; }
+  .err .top span { color: var(--muted); }
+  .err .top b { font: 500 clamp(32px, 4vw, 52px)/1 var(--font-sans); letter-spacing: -0.04em; font-variant-numeric: tabular-nums; }
+  .err .bar { height: 10px; border-radius: 10px; background: var(--panel-2); overflow: hidden; }
+  .err .bar i { display: block; height: 100%; border-radius: 10px; background: var(--large); transform-origin: left; transform: scaleX(var(--w)); transition: transform 1.2s var(--ease-out) 0.2s; }
+  .js .err .bar i { transform: scaleX(0); }
+  .js .is-in .err .bar i { transform: scaleX(var(--w)); }
+  .err.win .bar i { background: var(--accent); }
+  .err.win .top b { color: var(--accent); }
+  .sat figure { margin: 0; }
+  .sat img { width: 100%; height: auto; display: block; border-radius: 6px; background: #fff; }
+  .sat figcaption { font-size: 14px; color: var(--faint); margin-top: 12px; }
+  @media (max-width: 900px) { .sat { grid-template-columns: 1fr; } }
+
+  /* Honest ------------------------------------------------------------------------------- */
+  .honest { display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px; margin-top: 56px; }
+  .honest .card { padding: 26px; }
+  .honest h3 { font-size: 19px; letter-spacing: -0.02em; margin: 10px 0 8px; }
+  .honest p { color: var(--muted); font-size: 15px; margin: 0; }
+  @media (max-width: 1000px) { .honest { grid-template-columns: 1fr 1fr; } }
+  @media (max-width: 560px) { .honest { grid-template-columns: 1fr; } }
+
+  /* Run it + close ----------------------------------------------------------------------- */
+  .run { display: grid; grid-template-columns: 1fr 1.2fr; gap: 40px; align-items: start; }
+  pre { margin: 0; padding: 26px; border-radius: 6px; background: var(--panel); border: 1px solid var(--line); font: 13.5px/1.8 var(--font-mono); color: var(--muted); overflow-x: auto; }
+  pre b { color: var(--text); font-weight: 400; }
+  pre .c { color: var(--faint); }
+  @media (max-width: 900px) { .run { grid-template-columns: 1fr; } }
+  .close { padding: 80px 0 40px; border-top: 1px solid var(--line); }
+  .wordmark { font-weight: 600; letter-spacing: -0.05em; line-height: 0.9; white-space: nowrap; font-size: 120px; margin: 0; }
+  .wordmark span { color: var(--accent); }
+  .foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; margin-top: 36px; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .js [data-reveal] { opacity: 1; transform: none; transition: none; }
+    .swap { animation: none; }
+    .err .bar i, .js .err .bar i { transition: none; transform: scaleX(var(--w)); }
+  }
+</style>
+</head>
+<body>
+
+<nav class="nav" aria-label="Main">
+  <a class="brand" href="#top" data-glide><i aria-hidden="true"></i>Right-Size AI</a>
+  <ul>
+    <li><a href="#route" data-glide>How it routes</a></li>
+    <li><a href="#try" data-glide>Try the router</a></li>
+    <li><a href="#wait" data-glide>Can wait</a></li>
+    <li><a href="#satellites" data-glide>Why not satellites</a></li>
+    <li><a href="#run" data-glide>Run it</a></li>
+  </ul>
+  <span class="readout" id="clock" aria-hidden="true">Hack the Ridge 2026</span>
+</nav>
+
+<main id="top">
+
+  <!-- Hero ------------------------------------------------------------------------------>
+  <header class="hero wrap">
+    <p class="eyebrow" data-reveal>Hack the Ridge 2026 · a greener future</p>
+    <h1 data-reveal style="--i:1">Most AI jobs don't need the <em class="serif">biggest</em> model.</h1>
+    <p class="lede" data-reveal style="--i:2">Right-Size AI measures the real graphics-card energy each local model spends per correct answer, then sends every job to the smallest model that has proven it gets that kind of job right. Jobs that can wait run when the grid is cleanest.</p>
+    <div class="ctas" data-reveal style="--i:3">
+      <a class="pill pill--solid" href="#route" data-glide>Watch four jobs get routed</a>
+      <a class="pill" href="#try" data-glide>Try the router</a>
+    </div>
+    <div class="hero-facts" data-reveal style="--i:4">
+      <div><b>~½</b><span class="readout">the energy for 3 of 4 job types</span></div>
+      <div><b>60</b><span class="readout">questions, locked before measuring</span></div>
+      <div><b>2</b><span class="readout">local models, one laptop GPU</span></div>
+      <div><b>0</b><span class="readout">AI graders: exact-match only</span></div>
+    </div>
+  </header>
+
+  <!-- Route: the scroll moment --------------------------------------------------------->
+  <section class="stage" id="route" style="height: 440svh" aria-labelledby="route-title">
+    <div class="stage__pin">
+      <div class="route-grid">
+        <div class="route-copy">
+          <p class="eyebrow">How it routes</p>
+          <h2 id="route-title">Four jobs, one <em class="serif">rule</em>.</h2>
+          <div class="steps" aria-hidden="true"><span class="on"></span><span></span><span></span><span></span></div>
+          <div class="step-head">
+            <h3 class="step-title" aria-live="polite">Multiple choice</h3>
+            <span class="readout step-count">Job 01 / 04</span>
+          </div>
+          <p class="step-body">“Which of these is a fossil fuel?” Both models get all 15 test questions right, so the small one takes the job.</p>
+          <div class="meter small">
+            <span class="name"><b>qwen2.5:3b</b> · small · <span class="acc-s">100%</span> right</span>
+            <span class="val" aria-live="off"><span class="j-s">6.0</span> J</span>
+            <span class="bar"><i></i></span>
+          </div>
+          <div class="meter large">
+            <span class="name"><b>qwen2.5:7b</b> · large · <span class="acc-l">100%</span> right</span>
+            <span class="val" aria-live="off"><span class="j-l">11.3</span> J</span>
+            <span class="bar"><i></i></span>
+          </div>
+          <p class="readout" style="margin:0">Energy per correct answer, measured</p>
+          <div class="verdict">Routed to the <b>small model</b>: 47% less energy per correct answer.</div>
+        </div>
+
+        <div>
+          <p class="readout route-mobile-title">How it routes · scroll</p>
+          <div class="diagram" role="img" aria-label="Four job types flow into a router. Multiple choice, extract and classify go to the small model; math goes to the large model.">
+            <svg viewBox="0 0 1000 600" aria-hidden="true">
+              <g fill="none" stroke="#e6ebe8" stroke-opacity="0.12" stroke-width="1.5" stroke-dasharray="3 7">
+                <path d="M200 120 C 340 120 380 300 470 300 L 530 300 C 650 300 690 170 810 170"/>
+                <path d="M200 240 C 340 240 380 300 470 300 L 530 300 C 650 300 690 170 810 170"/>
+                <path d="M200 360 C 340 360 380 300 470 300 L 530 300 C 650 300 690 170 810 170"/>
+                <path d="M200 480 C 340 480 380 300 470 300 L 530 300 C 650 300 690 430 810 430"/>
+              </g>
+              <g class="legs" fill="none" stroke-width="3" stroke-linecap="round">
+                <path pathLength="1" stroke-dasharray="1 1" stroke-dashoffset="1" stroke="var(--accent)" d="M200 120 C 340 120 380 300 470 300 L 530 300 C 650 300 690 170 810 170"/>
+                <path pathLength="1" stroke-dasharray="1 1" stroke-dashoffset="1" stroke="var(--accent)" d="M200 240 C 340 240 380 300 470 300 L 530 300 C 650 300 690 170 810 170"/>
+                <path pathLength="1" stroke-dasharray="1 1" stroke-dashoffset="1" stroke="var(--accent)" d="M200 360 C 340 360 380 300 470 300 L 530 300 C 650 300 690 170 810 170"/>
+                <path pathLength="1" stroke-dasharray="1 1" stroke-dashoffset="1" stroke="var(--large)" d="M200 480 C 340 480 380 300 470 300 L 530 300 C 650 300 690 430 810 430"/>
+              </g>
+              <circle cx="500" cy="300" r="34" fill="#0b1015" stroke="#e6ebe8" stroke-opacity="0.25"/>
+              <path d="M486 300 h28 M500 286 v28" stroke="#e6ebe8" stroke-opacity="0.55" stroke-width="2" stroke-linecap="round"/>
+              <g class="rider" transform="translate(200 120)"><circle r="14" fill="var(--accent)" opacity="0.22"/><circle r="5.5" fill="#fff"/></g>
+            </svg>
+            <span class="node on" style="left:18%; top:20%"><span class="long-label">Multiple choice</span><span class="short">MC</span></span>
+            <span class="node" style="left:18%; top:40%">Extract</span>
+            <span class="node" style="left:18%; top:60%">Classify</span>
+            <span class="node" style="left:18%; top:80%">Math</span>
+            <span class="router-label" style="left:50%; top:58%">Router<br><span class="long">bar ≥ 90%</span></span>
+            <span class="chip small" style="left:82%; top:28.3%"><b>3B</b><span>small</span></span>
+            <span class="chip large" style="left:82%; top:71.7%"><b>7B</b><span>large</span></span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Try it ---------------------------------------------------------------------------->
+  <section class="section" id="try" aria-labelledby="try-title">
+    <div class="wrap">
+      <p class="eyebrow" data-reveal>Try the router</p>
+      <h2 id="try-title" data-reveal style="--i:1">Move the bar. Watch the <em class="serif">choice</em>.</h2>
+      <p class="lede" data-reveal style="--i:2">The same rule the app runs, on the measured table: among the models that meet the accuracy bar for a job's type, pick the one with the lowest energy per correct answer. If none meets the bar, fall back to the large model and claim no saving.</p>
+
+      <div class="try">
+        <div class="card" data-reveal>
+          <span class="label" id="type-label">Job type</span>
+          <div class="seg" role="group" aria-labelledby="type-label" id="types">
+            <button type="button" data-type="mc" aria-pressed="true">Multiple choice</button>
+            <button type="button" data-type="extract" aria-pressed="false">Extract</button>
+            <button type="button" data-type="classify" aria-pressed="false">Classify</button>
+            <button type="button" data-type="math" aria-pressed="false">Math</button>
+          </div>
+          <span class="label">A demo job of this type</span>
+          <p class="job-text" id="job-text">“Which of these is a fossil fuel? A) Solar B) Coal C) Wind D) Geothermal”</p>
+          <div class="slider-row"><label class="label" for="bar" style="margin:0">Accuracy bar</label><output id="bar-out" for="bar">90%</output></div>
+          <input type="range" id="bar" min="50" max="100" step="5" value="90">
+          <div class="ticks" aria-hidden="true"><span>50%</span><span>75%</span><span>100%</span></div>
+        </div>
+
+        <div class="card" data-reveal style="--i:1" aria-live="polite">
+          <span class="label">Routed to</span>
+          <p class="result-model" id="r-model">qwen2.5:3b</p>
+          <p class="result-why" id="r-why">Both models meet the 90% bar for multiple choice, and the small one uses less energy per correct answer.</p>
+          <div class="rows" id="r-rows"></div>
+          <div class="saved"><b id="r-saved">47%</b><span id="r-saved-text">less energy per correct answer than the large model</span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Can wait ------------------------------------------------------------------------->
+  <section class="section" id="wait" aria-labelledby="wait-title" style="padding-top:0">
+    <div class="wrap">
+      <p class="eyebrow" data-reveal>Can wait</p>
+      <h2 id="wait-title" data-reveal style="--i:1">Not urgent? Run it when the grid is <em class="serif">cleanest</em>.</h2>
+      <p class="lede" data-reveal style="--i:2">Jobs that can wait are scheduled into the lowest-carbon half hour before their deadline, using the published 48-hour forecast for the UK grid. This chart is a real forecast, captured on 5 December 2026 at 11:30 UTC.</p>
+
+      <div class="wait">
+        <div class="card" data-reveal>
+          <div class="slider-row"><label class="label" for="hours" style="margin:0">Can wait up to</label><output id="hours-out" for="hours">20 h</output></div>
+          <input type="range" id="hours" min="1" max="24" step="1" value="20">
+          <div class="ticks" aria-hidden="true" style="margin-bottom:26px"><span>1 h</span><span>12 h</span><span>24 h</span></div>
+          <label class="label" for="wait-type">Job type</label>
+          <select id="wait-type">
+            <option value="math">Math (runs on the 7B, 371 J)</option>
+            <option value="extract">Extract (runs on the 3B, 9.5 J)</option>
+            <option value="mc">Multiple choice (runs on the 3B, 6.0 J)</option>
+            <option value="classify">Classify (runs on the 3B, 5.4 J)</option>
+          </select>
+          <div class="stat"><span class="readout">Grid now</span><b id="w-now">221<em>g CO₂/kWh</em></b></div>
+          <div class="stat"><span class="readout">Cleanest slot</span><b id="w-best">—</b></div>
+          <div class="stat" style="margin:0"><span class="readout">CO₂ avoided per 1,000 such jobs</span><b class="delta" id="w-co2">—</b></div>
+        </div>
+        <div class="card" data-reveal style="--i:1">
+          <div class="chart-key" aria-hidden="true">
+            <span><i style="background:rgba(230,235,232,0.12)"></i>Window you can wait</span>
+            <span><i style="background:var(--accent)"></i>Chosen slot</span>
+          </div>
+          <div class="chart">
+            <svg id="w-chart" viewBox="0 0 1000 360" role="img" aria-label="Forecast grid carbon intensity for the next 24 hours, with the waiting window and the chosen slot highlighted."></svg>
+            <div class="axis" aria-hidden="true"><span>11:30</span><span>17:30</span><span>23:30</span><span>05:30</span><span>11:30 UTC</span></div>
+          </div>
+          <p class="note">Forecast: National Energy System Operator, api.carbonintensity.org.uk. CO₂ avoided is an estimate: measured energy × the difference in forecast intensity. The live app fetches a fresh forecast each time.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Satellites ----------------------------------------------------------------------->
+  <section class="section" id="satellites" aria-labelledby="sat-title" style="padding-top:0">
+    <div class="wrap">
+      <p class="eyebrow" data-reveal>Why not satellites</p>
+      <h2 id="sat-title" data-reveal style="--i:1">We tested the clever idea <em class="serif">first</em>.</h2>
+      <p class="lede" data-reveal style="--i:2">Our first plan was to predict solar power from satellite images. So we tested it over 89 daytime hours in California, 24 November – 4 December 2026. The plain grid numbers won, so that's what the can-wait lane uses.</p>
+      <div class="sat">
+        <div class="card" data-reveal>
+          <span class="label">Next-hour forecast error</span>
+          <div class="err"><div class="top"><span>Satellite nowcast</span><b>13.1%</b></div><div class="bar"><i style="--w:0.936"></i></div></div>
+          <div class="err win"><div class="top"><span>Grid's own numbers</span><b>7.8%</b></div><div class="bar"><i style="--w:0.557"></i></div></div>
+          <p class="note" style="margin:0">Limits, stated plainly: one sunny month, next hour only, a simple model. The test and its scripts are in the repository.</p>
+        </div>
+        <figure class="card" data-reveal style="--i:1; padding: clamp(14px, 2vw, 22px)">
+          <img src="assets/solar_nowcast_test.png" width="1560" height="1105" loading="lazy" alt="Chart from our test: the satellite nowcast's error against the grid-only forecast's error, hour by hour.">
+          <figcaption>The test chart, straight from the repository (docs/evidence).</figcaption>
+        </figure>
+      </div>
+    </div>
+  </section>
+
+  <!-- Honest numbers ------------------------------------------------------------------->
+  <section class="section" aria-labelledby="honest-title" style="padding-top:0">
+    <div class="wrap">
+      <p class="eyebrow" data-reveal>What the numbers are</p>
+      <h2 id="honest-title" data-reveal style="--i:1">Measured, not <em class="serif">guessed</em>.</h2>
+      <div class="honest">
+        <div class="card" data-reveal><span class="readout">Measured</span><h3>Graphics-card energy</h3><p>From the card's hardware energy counter, minus its idle draw. Model loading is excluded and shown separately.</p></div>
+        <div class="card" data-reveal style="--i:1"><span class="readout">Locked</span><h3>Questions fixed first</h3><p>The 60 final questions were committed to git before they were run. Every later change is logged.</p></div>
+        <div class="card" data-reveal style="--i:2"><span class="readout">Estimated</span><h3>CO₂, and labelled so</h3><p>Measured energy × published grid intensity. Anything “per 1,000 jobs” is a projection.</p></div>
+        <div class="card" data-reveal style="--i:3"><span class="readout">Not claimed</span><h3>No saving on the 7B</h3><p>A job that runs on the large model claims nothing saved. CPU and screen power aren't measured.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Run it --------------------------------------------------------------------------->
+  <section class="section" id="run" aria-labelledby="run-title" style="padding-top:0">
+    <div class="wrap run">
+      <div>
+        <p class="eyebrow" data-reveal>Run it</p>
+        <h2 id="run-title" data-reveal style="--i:1">On your own <em class="serif">laptop</em>.</h2>
+        <p class="lede" data-reveal style="--i:2" >Windows, an NVIDIA graphics card with about 5 GB free, and Ollama. Everything runs locally; only the grid forecast comes from the internet.</p>
+        <p data-reveal style="--i:3; margin-top:28px"><a class="pill pill--solid" href="https://github.com/Nofulus/Placeholder/tree/right-size-ai">See the code on GitHub</a></p>
+      </div>
+      <pre data-reveal style="--i:1"><span class="c"># the two models</span>
+<b>ollama pull qwen2.5:3b</b>
+<b>ollama pull qwen2.5:7b</b>
+
+<span class="c"># the project</span>
+<b>python -m venv .venv</b>
+<b>.venv\Scripts\python -m pip install -r requirements.txt</b>
+
+<span class="c"># tests, then the dashboard</span>
+<b>.venv\Scripts\python -m pytest -q</b>
+<b>.venv\Scripts\streamlit run app.py</b></pre>
+    </div>
+  </section>
+</main>
+
+<footer class="close">
+  <div class="wrap">
+    <p class="wordmark" id="wordmark" aria-label="Right-Size AI">Right-Size<span>.</span>AI</p>
+    <div class="foot readout"><span>Built for Hack the Ridge 2026 · Mississauga</span><span>Measured on an RTX 4050 laptop GPU</span></div>
+  </div>
+</footer>
+
+<script src="https://unpkg.com/lenis@1.3.11/dist/lenis.min.js"></script>
+<script>
+(() => {
+  // ---- Data: results/table_final.csv (60 locked questions, 15 per type, 3 passes) ----------------
+  const TABLE = {
+    mc:       { small: { n: 15, correct: 15, jpc: 6.0119, jpj: 6.0119 },  large: { n: 15, correct: 15, jpc: 11.3360, jpj: 11.3360 } },
+    extract:  { small: { n: 15, correct: 14, jpc: 10.1919, jpj: 9.5124 }, large: { n: 15, correct: 14, jpc: 21.3547, jpj: 19.9311 } },
+    classify: { small: { n: 15, correct: 15, jpc: 5.4321, jpj: 5.4321 },  large: { n: 15, correct: 15, jpc: 10.1653, jpj: 10.1653 } },
+    math:     { small: { n: 15, correct: 12, jpc: 230.2836, jpj: 184.2269 }, large: { n: 15, correct: 14, jpc: 397.9042, jpj: 371.3773 } },
+  };
+  const NAMES = { small: 'qwen2.5:3b', large: 'qwen2.5:7b' };
+  const LABEL = { mc: 'multiple choice', extract: 'extract', classify: 'classify', math: 'math' };
+  const DEMO = {  // data/demo_jobs.txt
+    mc: '“Which of these is a fossil fuel? A) Solar B) Coal C) Wind D) Geothermal”',
+    extract: '“The Credit River Cleanup was organised by Sofia Marchetti… According to the passage, who organised the cleanup?”',
+    classify: '“The bus was late again and nobody told us why.” Positive, negative or neutral?',
+    math: '“A charging station has 6 chargers. Each delivers 50 kWh per hour. How many kWh in 3.5 hours?”',
+  };
+  // Real 48 h forecast, tests/fixtures/uk_fw48h.json: half-hour slots from 2026-12-05 11:30 UTC, g CO2/kWh.
+  const FORECAST = [221,215,217,219,225,223,229,232,235,236,240,239,242,244,246,247,245,250,252,257,261,258,251,245,244,243,240,237,228,222,218,209,195,189,184,180,179,181,183,184,192,197,200,201,201,198,196,193,191];
+  const T0 = Date.UTC(2026, 11, 5, 11, 30);
+
+  const meets = (m, bar) => m.correct * 100 >= bar * m.n;   // integer maths: no float edge at 80%
+  function route(type, bar) {
+    const row = TABLE[type];
+    const ok = ['small', 'large'].filter((k) => meets(row[k], bar));
+    if (!ok.length) return { pick: 'large', fallback: true };
+    return { pick: ok.reduce((a, b) => (row[a].jpc <= row[b].jpc ? a : b)), fallback: false };
+  }
+  const pct = (m) => Math.round((m.correct / m.n) * 100);
+
+  // ---- Scroll engine: one rAF loop, Lenis first ------------------------------------------------
+  const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+  const range = (v, a, b) => clamp((v - a) / (b - a));
+  const easeOutCubic = (t) => 1 - (1 - t) ** 3;
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const lenis = !reduced && window.Lenis ? new Lenis({ lerp: 0.09, smoothWheel: true, wheelMultiplier: 0.9 }) : null;
+  const subs = new Set();
+  const loop = (t) => { lenis?.raf(t); subs.forEach((fn) => fn(t)); requestAnimationFrame(loop); };
+  requestAnimationFrame(loop);
+  function drive(section, render) {
+    let last = -1;
+    subs.add(() => {
+      const rect = section.getBoundingClientRect();
+      const vh = innerHeight;
+      if (rect.bottom < 0 || rect.top > vh) return;
+      const p = clamp(-rect.top / Math.max(1, rect.height - vh));
+      if (Math.abs(p - last) < 0.00005) return;
+      last = p;
+      render(p);
+    });
+  }
+  document.querySelectorAll('[data-glide]').forEach((a) => a.addEventListener('click', (e) => {
+    const target = document.querySelector(a.getAttribute('href'));
+    if (!target) return;
+    e.preventDefault();
+    if (lenis) lenis.scrollTo(target, { duration: 1.6 }); else target.scrollIntoView();
+  }));
+
+  // ---- Reveals ------------------------------------------------------------------------------------
+  const targets = document.querySelectorAll('[data-reveal]');
+  if ('IntersectionObserver' in window) {
+    const io = new IntersectionObserver((entries) => entries.forEach((e) => {
+      if (e.isIntersecting) { e.target.classList.add('is-in'); io.unobserve(e.target); }
+    }), { rootMargin: '0px 0px -8% 0px', threshold: 0.12 });
+    targets.forEach((el) => io.observe(el));
+  } else targets.forEach((el) => el.classList.add('is-in'));
+
+  // ---- The scroll moment: four jobs get routed ----------------------------------------------------
+  // 0.00–0.06  arrive: first job waiting
+  // 0.06–0.92  four slices, one per job: its route inks from job → router → model, rider on the line,
+  //            the two energy bars fill, the chosen model lights when the rider lands
+  // 0.92–1.00  hold on the full picture, then the stage unpins
+  const ORDER = ['mc', 'extract', 'classify', 'math'];
+  const STEPS = {
+    mc: { title: 'Multiple choice', body: '“Which of these is a fossil fuel?” Both models get all 15 test questions right, so the small one takes the job.' },
+    extract: { title: 'Extract', body: '“Who organised the cleanup?” Both models get 14 of 15 right. Same accuracy, so the small one takes it.' },
+    classify: { title: 'Classify', body: '“The bus was late again…”: positive, negative or neutral? Both models get every one right. Small model.' },
+    math: { title: 'Math', body: '“6 chargers × 50 kWh × 3.5 hours?” The small model gets only 12 of 15 right: below the 90% bar. Math goes to the large model.' },
+  };
+  const WINDOW = [0.06, 0.92];
+  const stage = document.querySelector('#route');
+  const legs = [...stage.querySelectorAll('.legs path')];
+  const lengths = legs.map((p) => p.getTotalLength());
+  const rider = stage.querySelector('.rider');
+  const riderDot = rider.querySelectorAll('circle');
+  const nodes = [...stage.querySelectorAll('.node')];
+  const chipS = stage.querySelector('.chip.small');
+  const chipL = stage.querySelector('.chip.large');
+  const bars = stage.querySelectorAll('.steps span');
+  const el = (s) => stage.querySelector(s);
+  const swapEls = [el('.step-title'), el('.step-body'), el('.verdict')];
+  const barS = el('.meter.small .bar i'), barL = el('.meter.large .bar i');
+  const jS = el('.j-s'), jL = el('.j-l');
+  let current = -1, landed = null;
+
+  function setStep(i) {
+    const type = ORDER[i], row = TABLE[type], s = STEPS[type];
+    const { pick } = route(type, 90);
+    el('.step-title').textContent = s.title;
+    el('.step-body').textContent = s.body;
+    el('.step-count').textContent = `Job 0${i + 1} / 04`;
+    el('.acc-s').textContent = pct(row.small) + '%';
+    el('.acc-l').textContent = pct(row.large) + '%';
+    const v = el('.verdict');
+    if (pick === 'small') {
+      const saved = Math.round((1 - row.small.jpc / row.large.jpc) * 100);
+      v.className = 'verdict';
+      v.innerHTML = `Routed to the <b>small model</b>: ${saved}% less energy per correct answer.`;
+    } else {
+      v.className = 'verdict big';
+      v.innerHTML = `Routed to the <b>large model</b>. It costs more, so no saving is claimed for this job.`;
+    }
+    el('.meter.small').classList.toggle('fail', !meets(row.small, 90));
+    nodes.forEach((n, k) => n.classList.toggle('on', k === i));
+    bars.forEach((b, k) => b.classList.toggle('on', k <= i));
+    const fill = pick === 'small' ? 'var(--accent)' : 'var(--large)';
+    riderDot[0].setAttribute('fill', fill);
+    swapEls.forEach((e) => { e.classList.remove('swap'); void e.offsetWidth; e.classList.add('swap'); });
+  }
+
+  drive(stage, (p) => {
+    const u = range(p, ...WINDOW) * legs.length;
+    const active = clamp(Math.floor(u), 0, legs.length - 1);
+    let kActive = 0;
+    legs.forEach((path, i) => {
+      const k = easeOutCubic(clamp(u - i));
+      path.style.strokeDashoffset = String(1 - k);
+      if (i === active) {
+        kActive = k;
+        const pt = path.getPointAtLength(lengths[i] * k);
+        rider.setAttribute('transform', `translate(${pt.x} ${pt.y})`);
+      }
+    });
+    if (active !== current) { current = active; setStep(active); }
+    const row = TABLE[ORDER[active]];
+    const fillK = easeOutCubic(range(kActive, 0.15, 1));
+    const max = row.large.jpc;
+    barS.style.transform = `scaleX(${(row.small.jpc / max) * fillK})`;
+    barL.style.transform = `scaleX(${fillK})`;
+    jS.textContent = (row.small.jpc * fillK).toFixed(1);
+    jL.textContent = (row.large.jpc * fillK).toFixed(1);
+    const pick = route(ORDER[active], 90).pick;
+    const nowLanded = kActive > 0.97 ? pick : null;
+    if (nowLanded !== landed) {
+      landed = nowLanded;
+      chipS.classList.toggle('hit', landed === 'small');
+      chipL.classList.toggle('hit', landed === 'large');
+    }
+  });
+
+  // ---- Try the router -----------------------------------------------------------------------------
+  let tType = 'mc';
+  const barIn = document.querySelector('#bar');
+  function renderTry() {
+    const bar = Number(barIn.value);
+    document.querySelector('#bar-out').textContent = bar + '%';
+    document.querySelector('#job-text').textContent = DEMO[tType];
+    const row = TABLE[tType];
+    const { pick, fallback } = route(tType, bar);
+    document.querySelector('#r-model').textContent = NAMES[pick];
+    const passing = ['small', 'large'].filter((k) => meets(row[k], bar));
+    let why;
+    if (fallback) why = `Neither model meets the ${bar}% bar for ${LABEL[tType]}, so the job falls back to the large model.`;
+    else if (passing.length === 2) why = `Both models meet the ${bar}% bar for ${LABEL[tType]}, and the ${pick} one uses less energy per correct answer.`;
+    else why = `Only the ${passing[0]} model meets the ${bar}% bar for ${LABEL[tType]}.`;
+    document.querySelector('#r-why').textContent = why;
+    document.querySelector('#r-rows').innerHTML = ['small', 'large'].map((k) => {
+      const m = row[k], ok = meets(m, bar);
+      return `<div class="row${k === pick ? ' chosen' : ''}"><span>${NAMES[k]} <span class="tag">${k}</span></span>` +
+        `<span class="acc${ok ? '' : ' fail'}">${pct(m)}% ${ok ? '✓' : '✗'}</span><span>${m.jpc.toFixed(1)} J</span></div>`;
+    }).join('');
+    const savedEl = document.querySelector('#r-saved');
+    if (pick === 'small') {
+      savedEl.textContent = Math.round((1 - row.small.jpc / row.large.jpc) * 100) + '%';
+      savedEl.className = '';
+      document.querySelector('#r-saved-text').textContent = 'less energy per correct answer than the large model';
+    } else {
+      savedEl.textContent = '0%';
+      savedEl.className = 'none';
+      document.querySelector('#r-saved-text').textContent = 'saved: the job runs on the large model, so no saving is claimed';
+    }
+  }
+  document.querySelectorAll('#types button').forEach((b) => b.addEventListener('click', () => {
+    tType = b.dataset.type;
+    document.querySelectorAll('#types button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+    renderTry();
+  }));
+  barIn.addEventListener('input', renderTry);
+  renderTry();
+
+  // ---- Can wait -----------------------------------------------------------------------------------
+  const hoursIn = document.querySelector('#hours');
+  const waitType = document.querySelector('#wait-type');
+  const svg = document.querySelector('#w-chart');
+  const W = 1000, H = 360, PADT = 20, PADB = 20;
+  const N = FORECAST.length;                       // 49 slots = 24.5 h
+  const gMin = 120, gMax = 280;
+  const x = (i) => (i / N) * W;
+  const y = (g) => PADT + (1 - (g - gMin) / (gMax - gMin)) * (H - PADT - PADB);
+  const hhmm = (i) => new Date(T0 + i * 1800000).toISOString().slice(11, 16);
+  let line = `M${x(0)} ${y(FORECAST[0])}`;
+  FORECAST.forEach((g, i) => { if (i) line += ` H${x(i)} V${y(g)}`; });
+  line += ` H${x(N)}`;
+  const gridLines = [150, 200, 250].map((g) =>
+    `<line x1="0" x2="${W}" y1="${y(g)}" y2="${y(g)}" stroke="#e6ebe8" stroke-opacity="0.07"/>` +
+    `<text x="${W - 4}" y="${y(g) - 8}" text-anchor="end" fill="#e6ebe8" fill-opacity="0.35" font-size="18" font-family="JetBrains Mono, monospace">${g}</text>`).join('');
+  function renderWait() {
+    const h = Number(hoursIn.value);
+    document.querySelector('#hours-out').textContent = h + ' h';
+    const slots = h * 2;                             // slots that start before the deadline
+    let best = 0;
+    for (let i = 1; i < slots; i++) if (FORECAST[i] < FORECAST[best]) best = i;
+    const t = waitType.value, { pick } = route(t, 90);
+    const joules = TABLE[t][pick].jpj;
+    const diff = FORECAST[0] - FORECAST[best];
+    const grams = (joules / 3.6e6) * diff * 1000;
+    document.querySelector('#w-best').innerHTML = `${hhmm(best)} UTC<em>${FORECAST[best]} g/kWh</em>`;
+    document.querySelector('#w-co2').textContent = diff > 0 ? `${grams < 1 ? grams.toFixed(2) : grams.toFixed(1)} g` : 'Run now';
+    svg.innerHTML = gridLines +
+      `<rect x="0" y="0" width="${x(slots)}" height="${H}" fill="#e6ebe8" fill-opacity="0.06" rx="4"/>` +
+      `<rect x="${x(best)}" y="0" width="${x(1)}" height="${H}" fill="var(--accent)" fill-opacity="0.85" rx="3"/>` +
+      `<path d="${line}" fill="none" stroke="#e6ebe8" stroke-width="3" stroke-linejoin="round"/>` +
+      `<circle cx="${x(0) + 4}" cy="${y(FORECAST[0])}" r="7" fill="#fff"/>` +
+      `<text x="14" y="${y(FORECAST[0]) - 16}" fill="#e6ebe8" font-size="20" font-family="JetBrains Mono, monospace">now</text>`;
+  }
+  hoursIn.addEventListener('input', renderWait);
+  waitType.addEventListener('change', renderWait);
+  renderWait();
+
+  // ---- Wordmark fitted to the container by measurement --------------------------------------------
+  const mark = document.querySelector('#wordmark');
+  function fit() {
+    mark.style.fontSize = '100px';
+    const w = mark.parentElement.clientWidth;
+    mark.style.fontSize = (100 * w / mark.scrollWidth) + 'px';
+  }
+  fit();
+  document.fonts?.ready.then(fit);
+  addEventListener('resize', fit);
+})();
+</script>
+</body>
+</html>
