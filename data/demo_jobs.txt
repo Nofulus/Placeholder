@@ -1,0 +1,7 @@
+# One job per line; \n is a line break. Order: 3 small-model jobs, 2 large-model jobs, 1 other.
+Which of these is a fossil fuel?\nA) Solar\nB) Coal\nC) Wind\nD) Geothermal
+Passage: The Credit River Cleanup was organised by Sofia Marchetti and removed 3 tonnes of litter in one weekend.\n\nQuestion: According to the passage, who organised the cleanup?
+Classify the sentiment of this review as one of: positive, negative, neutral.\nReview: "The bus was late again and nobody told us why."
+A charging station has 6 chargers. Each charger delivers 50 kWh per hour. How many kWh do all the chargers deliver in 3.5 hours?
+A household uses 18 kWh a day. Solar panels cover 40% of it. How many kWh does the household buy from the grid in a 30-day month?
+Write a two-line slogan for a community bike repair day.

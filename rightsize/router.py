@@ -69,5 +69,32 @@ def run_job(text: str, q_type: str | None, table: pd.DataFrame, bar: float,
         out = gen(model, build_prompt(q_type, text))
     answer = extract_answer(q_type, out) if q_type in TYPES else out.strip()
     base = _baseline(table, q_type)
-    saved = base - m.joules if base is not None else None
+    if base is None:
+        saved = None
+    else:
+        saved = 0.0 if model == LARGE else base - m.joules  # on the large model, routing saved nothing
     return JobResult(text, q_type, model, answer, out, m.joules, m.seconds, base, saved, load_s)
+
+
+PRECISE_MIN_S = 1.0  # the GPU energy counter ticks ~0.1 s; single jobs shorter than this read 2-3x high or low
+
+
+@dataclass
+class Headline:
+    joules: float
+    baseline_joules: float | None  # what the large model would have used for this job; itself if it ran there
+    saved_joules: float | None
+    from_table: bool  # True: the routed model's measured average for this type stands in for a too-short reading
+
+
+def headline(r: JobResult, table: pd.DataFrame, min_seconds: float = PRECISE_MIN_S) -> Headline:
+    """The energy figures to show and total for one job. Jobs shorter than min_seconds use the routed
+    model's table average for the type (block-measured, reliable); longer jobs keep their live reading.
+    A job that ran on the large model is its own baseline, so it claims no saving."""
+    rows = table[(table["model"] == r.model) & (table["type"] == r.q_type)]
+    from_table = r.seconds < min_seconds and not rows.empty
+    j = float(rows.iloc[0]["joules_per_job"]) if from_table else r.joules
+    if r.baseline_joules is None:
+        return Headline(j, None, None, from_table)
+    base = j if r.model == LARGE else r.baseline_joules
+    return Headline(j, base, base - j, from_table)

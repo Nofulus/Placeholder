@@ -1,7 +1,7 @@
 import pandas as pd
 import pytest
 
-from rightsize.router import choose_model, run_job, tag
+from rightsize.router import JobResult, choose_model, headline, run_job, tag
 from tests.conftest import make_fake_meter as fake_meter
 
 TABLE = pd.DataFrame([
@@ -58,3 +58,33 @@ def test_model_load_happens_outside_the_energy_window():
     r = run_job("Q? A) x B) y C) z D) w", "mc", TABLE, 0.9, lambda m, p: "ANSWER: B", Meter(),
                 ensure_loaded=lambda m: events.append("load") or 2.5)
     assert events == ["load", "measure"] and r.load_seconds == 2.5
+
+
+def _job(model, q_type, joules, seconds, base):
+    return JobResult("t", q_type, model, "a", "a", joules, seconds, base, None if base is None else base - joules)
+
+
+def test_headline_long_job_keeps_the_live_reading():
+    h = headline(_job("qwen2.5:3b", "math", 150.0, 4.0, 280.0), TABLE)
+    assert (h.joules, h.baseline_joules, h.saved_joules, h.from_table) == (150.0, 280.0, 130.0, False)
+
+
+def test_headline_large_model_job_is_its_own_baseline():
+    h = headline(_job("qwen2.5:7b", "math", 250.0, 4.0, 280.0), TABLE)
+    assert (h.joules, h.baseline_joules, h.saved_joules) == (250.0, 250.0, 0.0)
+
+
+def test_large_routed_job_claims_zero_savings():
+    r = run_job("6 chargers each deliver 50 kWh. How many in total?", "math", TABLE, 0.9,
+                lambda m, p: "ANSWER: 300", fake_meter(250))
+    assert r.model == "qwen2.5:7b" and r.saved_joules == 0.0
+
+
+def test_headline_short_job_uses_the_routed_models_table_average():
+    h = headline(_job("qwen2.5:3b", "mc", 45.0, 0.4, 90.0), TABLE)
+    assert (h.joules, h.baseline_joules, h.saved_joules, h.from_table) == (37.0, 90.0, 53.0, True)
+
+
+def test_headline_short_job_without_a_table_row_keeps_the_reading():
+    h = headline(_job("qwen2.5:7b", "other", 40.0, 0.9, None), TABLE)
+    assert (h.joules, h.baseline_joules, h.saved_joules, h.from_table) == (40.0, None, None, False)
