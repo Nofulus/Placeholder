@@ -8,12 +8,13 @@ TYPES = ("math", "mc", "extract", "classify")
 _INSTRUCTIONS = {
     "math": "Solve the problem. Think step by step briefly, then end your reply with a final line "
             "`ANSWER: <x>` where x is just the number.",
-    "mc": "Choose the correct option. End your reply with a final line `ANSWER: <x>` "
-          "where x is a single letter A, B, C or D.",
-    "extract": "Answer using the exact words from the passage. End your reply with a final line "
-               "`ANSWER: <x>` where x is the exact span from the passage.",
-    "classify": "Pick exactly one label from the list given in the question. End your reply with a "
-                "final line `ANSWER: <x>` where x is that label.",
+    "mc": "Choose the correct option. Reply with only one line, `ANSWER: <x>`, "
+          "where x is a single letter A, B, C or D. Do not explain.",
+    "extract": "Answer from the passage. End your reply with a final line `ANSWER: <x>` where x is "
+               "only the answer itself: the shortest exact words copied from the passage (for example "
+               "just the name, or just the number), with no other words.",
+    "classify": "Pick exactly one label from the list given in the question. Reply with only one "
+                "line, `ANSWER: <x>`, where x is that label. Do not explain.",
 }
 
 _NUM = re.compile(r"-?\d[\d,]*(?:\.\d+)?")

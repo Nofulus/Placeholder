@@ -39,3 +39,10 @@ def test_unknown_type_rejected(tmp_path):
     p.write_text('{"id":"1","type":"poem","prompt":"x","answer":"y"}\n')
     with pytest.raises(ValueError, match="line 1"):
         load_questions(str(p))
+
+
+def test_mc_and_classify_ask_for_the_answer_line_only():
+    # trial run 3: the 3B wrote paragraphs of reasoning on these types, costing more energy than the 7B
+    for t in ("mc", "classify"):
+        assert "Reply with only one line" in build_prompt(t, "q")
+    assert "Reply with only one line" not in build_prompt("math", "q")

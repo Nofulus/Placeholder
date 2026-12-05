@@ -4,10 +4,20 @@ from rightsize.bench import Result, run_model, summarize
 from rightsize.questions import Question
 
 
-def test_run_model_grades_and_measures(fake_meter):
+def test_run_model_grades_and_measures_per_type_block(fake_meter):
+    # energy is read once per type block (the GPU counter ticks every ~0.1 s, too coarse per job)
     qs = [Question("1", "math", "2+2", "4"), Question("2", "math", "3+3", "6")]
     res = run_model("m", qs, lambda model, p: "ANSWER: 4", fake_meter(5.0))
-    assert [r.correct for r in res] == [True, False] and all(r.joules == 5.0 for r in res)
+    assert [r.correct for r in res] == [True, False] and all(r.joules == 2.5 for r in res)
+
+
+def test_run_model_repeats_divide_block_energy(fake_meter):
+    calls = []
+    qs = [Question("1", "mc", "q", "A"), Question("2", "mc", "q", "B"), Question("3", "math", "q", "1")]
+    gen = lambda model, p: calls.append(p) or "ANSWER: A"
+    res = run_model("m", qs, gen, fake_meter(12.0), repeats=3)
+    assert len(calls) == 9 and len(res) == 3
+    assert [r.joules for r in res] == [2.0, 2.0, 4.0]
 
 
 def test_summarize_per_correct():
