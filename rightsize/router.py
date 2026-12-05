@@ -38,6 +38,11 @@ def choose_model(table: pd.DataFrame, q_type: str, bar: float = 0.9) -> str:
     return rows.sort_values("joules_per_correct").iloc[0]["model"]
 
 
+def meets_bar(table: pd.DataFrame, q_type: str, bar: float) -> bool:
+    """Whether any measured model reaches the accuracy bar for this type."""
+    return bool(((table["type"] == q_type) & (table["accuracy"] >= bar)).any())
+
+
 @dataclass
 class JobResult:
     text: str
@@ -50,6 +55,7 @@ class JobResult:
     baseline_joules: float | None  # the large model's measured average for this type; None for 'other'
     saved_joules: float | None
     load_seconds: float = 0.0
+    bar: float = 0.9  # the accuracy bar the job was routed with
 
 
 def _baseline(table: pd.DataFrame, q_type: str) -> float | None:
@@ -61,10 +67,12 @@ def _baseline(table: pd.DataFrame, q_type: str) -> float | None:
 
 def run_job(text: str, q_type: str | None, table: pd.DataFrame, bar: float,
             gen: Callable[[str, str], str], meter: EnergyMeter,
-            ensure_loaded: Callable[[str], float] = lambda m: 0.0) -> JobResult:
+            ensure_loaded: Callable[[str], float] = lambda m: 0.0,
+            check_gpu: Callable[[str], None] = lambda m: None) -> JobResult:
     q_type = q_type or tag(text)
     model = choose_model(table, q_type, bar)
     load_s = ensure_loaded(model)  # model switch time is reported, not counted as job energy
+    check_gpu(model)  # refuse to measure a model partly offloaded to the CPU (it would under-read)
     with meter.measure() as m:
         out = gen(model, build_prompt(q_type, text))
     answer = extract_answer(q_type, out) if q_type in TYPES else out.strip()
@@ -73,7 +81,7 @@ def run_job(text: str, q_type: str | None, table: pd.DataFrame, bar: float,
         saved = None
     else:
         saved = 0.0 if model == LARGE else base - m.joules  # on the large model, routing saved nothing
-    return JobResult(text, q_type, model, answer, out, m.joules, m.seconds, base, saved, load_s)
+    return JobResult(text, q_type, model, answer, out, m.joules, m.seconds, base, saved, load_s, bar)
 
 
 PRECISE_MIN_S = 1.0  # the GPU energy counter ticks ~0.1 s; single jobs shorter than this read 2-3x high or low

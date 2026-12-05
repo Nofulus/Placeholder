@@ -69,6 +69,11 @@ def best_slot(slots: list[Slot], now: datetime, deadline: datetime) -> Slot:
     return next((s for s in slots if s.start <= now < s.end), max(slots, key=lambda s: s.start))
 
 
+def covers(slots: list[Slot], now: datetime) -> bool:
+    """True if some forecast slot contains now (False for a cached forecast that has run out)."""
+    return any(s.start <= now < s.end for s in slots)
+
+
 def co2_avoided_g(joules: float, now_g: int, slot_g: int) -> float:
     """Grams of CO2 avoided by running `joules` of work in a slot at slot_g instead of now_g."""
     return joules / 3.6e6 * (now_g - slot_g)

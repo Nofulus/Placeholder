@@ -29,3 +29,15 @@ def test_summarize_per_correct():
 def test_summarize_zero_correct_is_inf():
     row = summarize([Result("1", "mc", "m", "", False, 3.0, 1.0)]).iloc[0]
     assert math.isinf(row.joules_per_correct)
+
+
+def test_bench_with_ollama_down_exits_with_one_line(monkeypatch):
+    from unittest.mock import Mock
+    import pytest, requests
+    from rightsize import bench
+    monkeypatch.setattr(requests, "post", Mock(side_effect=requests.ConnectionError()))
+    monkeypatch.setattr(requests, "get", Mock(side_effect=requests.ConnectionError()))
+    monkeypatch.setattr("rightsize.energy.gpu_meter", lambda: None)
+    with pytest.raises(SystemExit) as e:
+        bench.main(["--set", "final"])
+    assert e.value.code == "Start Ollama (ollama serve)"

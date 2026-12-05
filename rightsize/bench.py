@@ -6,6 +6,7 @@ import argparse
 import json
 import math
 import os
+import sys
 from dataclasses import asdict, dataclass
 from typing import Callable
 
@@ -69,13 +70,21 @@ def summarize(results: list[Result]) -> pd.DataFrame:
 
 
 def _unload_all() -> None:
-    import requests
-    from rightsize.config import MODELS, OLLAMA_URL
+    from rightsize.config import MODELS
+    from rightsize.llm import unload
     for m in MODELS:
-        requests.post(f"{OLLAMA_URL}/api/generate", json={"model": m, "keep_alive": 0}, timeout=60)
+        unload(m)
 
 
-def main() -> None:
+def main(argv: list[str] | None = None) -> None:
+    from rightsize.llm import NotFullyOnGPU, OllamaUnavailable
+    try:
+        _main(argv)
+    except (OllamaUnavailable, NotFullyOnGPU) as e:
+        sys.exit(str(e))  # one line, not a stack trace
+
+
+def _main(argv: list[str] | None) -> None:
     from rightsize.config import MODELS
     from rightsize.energy import gpu_meter
     from rightsize.llm import assert_full_gpu, generate, warm
@@ -84,7 +93,7 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--set", choices=["trial", "final"], required=True)
     ap.add_argument("--repeats", type=int, default=3, help="passes per type block (energy window length)")
-    args = ap.parse_args()
+    args = ap.parse_args(argv)
     questions = load_questions(f"data/questions_{args.set}.jsonl")
     meter = gpu_meter()
     results: list[Result] = []

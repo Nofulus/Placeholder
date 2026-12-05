@@ -1,7 +1,7 @@
 import pandas as pd
 import pytest
 
-from rightsize.router import JobResult, choose_model, headline, run_job, tag
+from rightsize.router import JobResult, choose_model, headline, meets_bar, run_job, tag
 from tests.conftest import make_fake_meter as fake_meter
 
 TABLE = pd.DataFrame([
@@ -88,3 +88,28 @@ def test_headline_short_job_uses_the_routed_models_table_average():
 def test_headline_short_job_without_a_table_row_keeps_the_reading():
     h = headline(_job("qwen2.5:7b", "other", 40.0, 0.9, None), TABLE)
     assert (h.joules, h.baseline_joules, h.saved_joules, h.from_table) == (40.0, None, None, False)
+
+
+def test_gpu_check_runs_after_load_and_before_measuring():
+    events = []
+    class Meter:
+        idle_w = 0.0
+        def measure(self):
+            from contextlib import contextmanager
+            from types import SimpleNamespace
+            @contextmanager
+            def cm():
+                events.append("measure")
+                yield SimpleNamespace(joules=1.0, seconds=0.1)
+            return cm()
+    run_job("Q? A) x B) y C) z D) w", "mc", TABLE, 0.9, lambda m, p: "ANSWER: B", Meter(),
+            ensure_loaded=lambda m: events.append("load") or 0.0, check_gpu=lambda m: events.append("gpu:" + m))
+    assert events == ["load", "gpu:qwen2.5:3b", "measure"]
+
+
+def test_job_remembers_its_bar():
+    assert run_job("Write a poem", None, TABLE, 0.95, lambda m, p: "snow", fake_meter(5)).bar == 0.95
+
+
+def test_meets_bar():
+    assert meets_bar(TABLE, "math", 0.9) and not meets_bar(TABLE, "math", 0.95) and not meets_bar(TABLE, "other", 0.5)

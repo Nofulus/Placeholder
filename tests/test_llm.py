@@ -28,3 +28,17 @@ def test_generate_missing_model_is_friendly(monkeypatch):
     monkeypatch.setattr(requests, "post", Mock(return_value=Mock(status_code=404)))
     with pytest.raises(OllamaUnavailable, match="ollama pull qwen2.5:3b"):
         generate("qwen2.5:3b", "hi")
+
+
+def test_generate_server_error_is_friendly(monkeypatch):
+    resp = Mock(status_code=500, ok=False)
+    resp.json.return_value = {"error": "model requires more system memory"}
+    monkeypatch.setattr(requests, "post", Mock(return_value=resp))
+    with pytest.raises(OllamaUnavailable, match="more system memory"):
+        generate("qwen2.5:7b", "hi")
+
+
+def test_generate_timeout_is_friendly(monkeypatch):
+    monkeypatch.setattr(requests, "post", Mock(side_effect=requests.ReadTimeout()))
+    with pytest.raises(OllamaUnavailable, match="did not answer"):
+        generate("qwen2.5:7b", "hi")

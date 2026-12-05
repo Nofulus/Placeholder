@@ -9,9 +9,9 @@ import pandas as pd
 import streamlit as st
 
 from rightsize.config import DEFAULT_BAR, LARGE
-from rightsize.grid import GridUnavailable, best_slot, co2_avoided_g, get_forecast
+from rightsize.grid import GridUnavailable, best_slot, co2_avoided_g, covers, get_forecast
 from rightsize.questions import TYPES
-from rightsize.router import PRECISE_MIN_S, choose_model, headline, run_job
+from rightsize.router import PRECISE_MIN_S, choose_model, headline, meets_bar, run_job
 
 TABLE_PATH = "results/table_final.csv"
 DEMO_PATH = "data/demo_jobs.txt"
@@ -58,14 +58,14 @@ def load_demo():
 
 
 def submit(q_type_choice: str, bar: float):
-    from rightsize.llm import NotFullyOnGPU, OllamaUnavailable, ensure_loaded, generate
+    from rightsize.llm import NotFullyOnGPU, OllamaUnavailable, assert_full_gpu, ensure_loaded, generate
     text = ss.job_text.strip()
     if not text:
         ss.last_error = "Type a job first."
         return
     try:
         r = run_job(text, None if q_type_choice == "auto" else q_type_choice, table, bar,
-                    generate, get_meter(), ensure_loaded=ensure_loaded)
+                    generate, get_meter(), ensure_loaded=ensure_loaded, check_gpu=assert_full_gpu)
     except OllamaUnavailable as e:
         ss.last_error = str(e)
         return
@@ -121,8 +121,11 @@ elif ss.jobs:
     if h.saved_joules is None:
         st.info("No measured row for this type, no savings claimed.")
     elif r.model == LARGE:
-        st.write(f"Ran on the large model, the only one accurate enough for {r.q_type} at this bar: "
-                 f"no saving claimed. Its measured average for {r.q_type} is **{r.baseline_joules:.1f} J**.")
+        why = (f"the cheapest model that meets the {r.bar:.0%} accuracy bar for {r.q_type}"
+               if meets_bar(table, r.q_type, r.bar) else
+               f"the fallback, because no model meets the {r.bar:.0%} accuracy bar for {r.q_type}")
+        st.write(f"Ran on the large model, {why}: no saving claimed. "
+                 f"Its measured average for {r.q_type} is **{r.baseline_joules:.1f} J**.")
     else:
         verdict = f"saved **{h.saved_joules:.1f} J**" if h.saved_joules >= 0 else f"used **{-h.saved_joules:.1f} J** more"
         st.write(f"Large model's measured average for {r.q_type}: **{r.baseline_joules:.1f} J** "
@@ -164,8 +167,13 @@ with w1:
 try:
     slots, fetched_at, from_cache = forecast(now.isoformat())
 except GridUnavailable:
+    slots = None
     st.warning("Grid forecast unavailable")
-else:
+if slots is not None and not covers(slots, now):
+    st.warning(f"Grid forecast unavailable: the saved forecast (cached {fetched_at:%Y-%m-%d %H:%M} UTC) "
+               "ends before now. Connect to the internet and reload the page to refresh it.")
+    slots = None
+if slots is not None:
     deadline = now + timedelta(hours=hours)
     chosen = best_slot(slots, now, deadline)
     current = best_slot(slots, now, now)

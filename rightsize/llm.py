@@ -21,9 +21,16 @@ def _post(path: str, payload: dict, model: str) -> dict:
         r = requests.post(f"{OLLAMA_URL}{path}", json=payload, timeout=300)
     except requests.ConnectionError as e:
         raise OllamaUnavailable("Start Ollama (ollama serve)") from e
+    except requests.RequestException as e:
+        raise OllamaUnavailable(f"Ollama did not answer ({type(e).__name__}); try again") from e
     if r.status_code == 404:
         raise OllamaUnavailable(f"Run `ollama pull {model}`")
-    r.raise_for_status()
+    if not r.ok:
+        try:
+            detail = r.json().get("error", "")
+        except Exception:
+            detail = ""
+        raise OllamaUnavailable(f"Ollama error {r.status_code}: {detail or 'no details'}")
     return r.json()
 
 
@@ -37,11 +44,18 @@ def warm(model: str) -> None:
     generate(model, "Say OK.")
 
 
+def unload(model: str) -> None:
+    """Free the model's video memory now (keep_alive 0)."""
+    _post("/api/generate", {"model": model, "keep_alive": 0}, model)
+
+
 def _ps() -> dict:
     try:
         return requests.get(f"{OLLAMA_URL}/api/ps", timeout=10).json()
     except requests.ConnectionError as e:
         raise OllamaUnavailable("Start Ollama (ollama serve)") from e
+    except (requests.RequestException, ValueError) as e:
+        raise OllamaUnavailable(f"Ollama did not answer ({type(e).__name__}); try again") from e
 
 
 def _find(ps_payload: dict, model: str) -> dict | None:

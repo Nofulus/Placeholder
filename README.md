@@ -47,7 +47,7 @@ The dashboard has five parts: the measured table, an Ask box (with "Load demo jo
 
 - **Benchmark** (`rightsize/bench.py`): 60 questions, 15 each of math word problems, multiple choice, extract-from-a-passage, and classify. Graded by exact match after normalising (no AI grader). Each model runs in its own pass, warmed first, with only that model on the graphics card.
 - **Router** (`rightsize/router.py`): rules tag a job's type. Among models at or above the accuracy bar (default 90%) for that type, it picks the lowest energy per correct answer. Anything it can't tag goes to the large model, and no savings are claimed for it.
-- **Can-wait lane** (`rightsize/grid.py`): the 48-hour forecast from the National Energy System Operator (`api.carbonintensity.org.uk`, free, no key). It picks the cleanest half hour before the deadline. CO₂ avoided = measured energy × the difference in forecast intensity. If the internet is down, it uses the last saved forecast and says so.
+- **Can-wait lane** (`rightsize/grid.py`): the 48-hour forecast from the National Energy System Operator (`api.carbonintensity.org.uk`, free, no key). It picks the cleanest half hour before the deadline. CO₂ avoided = measured energy × the difference in forecast intensity. If the internet is down, it uses the last saved forecast and says so. Once that saved forecast no longer covers the current time, the lane says it is unavailable rather than showing old numbers, so open the dashboard online shortly before a demo.
 
 ## What is measured and what isn't
 

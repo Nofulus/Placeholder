@@ -5,7 +5,7 @@ from unittest.mock import Mock
 import pytest
 import requests
 
-from rightsize.grid import GridUnavailable, Slot, best_slot, co2_avoided_g, get_forecast, parse_forecast
+from rightsize.grid import GridUnavailable, Slot, best_slot, co2_avoided_g, covers, get_forecast, parse_forecast
 
 T0 = datetime(2026, 12, 5, 12, 0, tzinfo=timezone.utc)
 FIXTURE = "tests/fixtures/uk_fw48h.json"
@@ -53,3 +53,7 @@ def test_bad_payload_falls_back_to_cache(tmp_path):
 def test_offline_no_cache(tmp_path):
     with pytest.raises(GridUnavailable):
         get_forecast(T0, str(tmp_path / "none.json"), fetch=Mock(side_effect=requests.ConnectionError()))
+
+
+def test_covers_now_inside_forecast(): assert covers(SLOTS, T0 + timedelta(minutes=45))
+def test_stale_forecast_does_not_cover_now(): assert not covers(SLOTS, T0 + timedelta(days=7))
