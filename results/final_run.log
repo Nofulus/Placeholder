@@ -1,0 +1,19 @@
+qwen2.5:3b: idle 1.51 W, 60 questions
+qwen2.5:3b math: 12/15 correct, 8290.2 J over 45 jobs in 120.6 s
+qwen2.5:3b mc: 15/15 correct, 270.5 J over 45 jobs in 4.6 s
+qwen2.5:3b extract: 14/15 correct, 428.1 J over 45 jobs in 6.5 s
+qwen2.5:3b classify: 15/15 correct, 244.4 J over 45 jobs in 3.9 s
+qwen2.5:7b: idle 1.74 W, 60 questions
+qwen2.5:7b math: 14/15 correct, 16712.0 J over 45 jobs in 228.1 s
+qwen2.5:7b mc: 15/15 correct, 510.1 J over 45 jobs in 7.6 s
+qwen2.5:7b extract: 14/15 correct, 896.9 J over 45 jobs in 13.2 s
+qwen2.5:7b classify: 15/15 correct, 457.4 J over 45 jobs in 7.1 s
+     model     type  n  correct  accuracy  joules_total  joules_per_job  joules_per_correct  seconds_per_job
+qwen2.5:3b     math 15       12      0.80       2763.40          184.23              230.28             2.68
+qwen2.5:3b       mc 15       15      1.00         90.18            6.01                6.01             0.10
+qwen2.5:3b  extract 15       14      0.93        142.69            9.51               10.19             0.15
+qwen2.5:3b classify 15       15      1.00         81.48            5.43                5.43             0.09
+qwen2.5:7b     math 15       14      0.93       5570.66          371.38              397.90             5.07
+qwen2.5:7b       mc 15       15      1.00        170.04           11.34               11.34             0.17
+qwen2.5:7b  extract 15       14      0.93        298.97           19.93               21.35             0.29
+qwen2.5:7b classify 15       15      1.00        152.48           10.17               10.17             0.16

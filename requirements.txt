@@ -1,0 +1,5 @@
+requests
+pandas
+streamlit
+nvidia-ml-py
+pytest
